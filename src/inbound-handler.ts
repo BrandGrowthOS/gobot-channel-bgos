@@ -38,6 +38,7 @@ import {
 } from "./pending-unknown-store.js";
 import { ProcessedIdsCache } from "./processed-ids.js";
 import type { BgosOutbound } from "./outbound.js";
+import { AppsTurn } from "./apps-tools.js";
 import type { BoardsOrchestrator } from "./boards-orchestrator.js";
 import type { ToolProgressOrchestrator } from "./tool-progress.js";
 import type {
@@ -305,6 +306,7 @@ export function buildReplyHandle(
     chatId: number;
     replyVia?: "send-message";
     replyToId?: number;
+    appsTurn?: AppsTurn;
   },
 ): ReplyHandle {
   const { assistantId, chatId, replyToId } = target;
@@ -337,6 +339,7 @@ export function buildReplyHandle(
           assistantId,
           chatId,
           text,
+          target.appsTurn,
         );
         if (hadBlocks && cleanedText === "") {
           return Promise.resolve({ id: -1 });
@@ -609,6 +612,10 @@ export function createInboundHandler(
       {
         assistantId: event.assistantId,
         chatId: event.chatId,
+        appsTurn: event.ownerSenderId && !replyVia &&
+          (event.messageType === "standard" || event.messageType === "slash_command")
+          ? new AppsTurn(event.ownerSenderId)
+          : undefined,
         replyVia,
         replyToId,
       },

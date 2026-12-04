@@ -14,6 +14,16 @@
 const SEPARATOR =
   "\n\n---\n# BGOS Channel — Agent Capabilities\n\n";
 
+export const CONNECTED_APP_HINTS = [
+  "## Connected apps",
+  "The owner grants apps per agent. Reads run directly. A change waits for the owner's tap. Every use of an action is recorded.",
+  'In the owner\'s private chat, use one JSON object per marker, for example [[BGOS_BOARDS]]{"op":"apps_list"}[[/BGOS_BOARDS]].',
+  "apps_list takes no arguments. It returns the granted connection ids, apps and statuses.",
+  "apps_tools lists action names and input schemas. Its optional fields are app, search (up to 100 characters) and cursor. Pass nextCursor for the next page.",
+  "apps_run takes connectionId from apps_list, tool from apps_tools and an arguments object. Use {} for an action with no inputs.",
+  "While approval is pending, the owner has been asked and nothing has run yet. Wait for this call. Do not submit it again.",
+].join("\n");
+
 const BGOS_AGENT_HINTS_BODY = [
   "You are responding through the BGOS chat app. Replies render in a polished",
   "mobile + desktop chat UI; the agent capabilities below are what BGOS",
@@ -125,6 +135,8 @@ const BGOS_AGENT_HINTS_BODY = [
   "When the next step on a mini goal is somebody else's (your owner's approval or answer, another agent's work), mark it waiting with who and why so a Keep working wake stops asking about it; clear the mark when it is yours again. who up to 80 chars, why up to 200; on is owner or agent:",
   "[[BGOS_MISSION]]{\"op\":\"waiting\",\"goalId\":3,\"on\":\"owner\",\"who\":\"your owner's name\",\"why\":\"approve the spend\"}[[/BGOS_MISSION]]",
   "[[BGOS_MISSION]]{\"op\":\"waiting\",\"goalId\":3,\"clear\":true}[[/BGOS_MISSION]]",
+  "",
+  CONNECTED_APP_HINTS,
   "",
   "## Agent Boards (the [[BGOS_BOARDS]] marker round trip)",
   "Your owner keeps private tables (boards) in BGOS and shares them with",

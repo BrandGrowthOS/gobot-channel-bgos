@@ -37,6 +37,8 @@
  */
 import { randomBytes } from "node:crypto";
 
+import { APP_TOOL_NAMES, isAppTool, planAppRequest, type AppPlan } from "./apps-tools.js";
+
 /** Same delimiter family as the other agent emitted markers. */
 export const BOARDS_BLOCK_RE = /\[\[BGOS_BOARDS\]\]([\s\S]*?)\[\[\/BGOS_BOARDS\]\]/gi;
 
@@ -78,7 +80,7 @@ export const BOARDS_MAX_BLOCKS = 5;
  */
 export const BOARDS_LOOP_GUARD_LIMIT = 6;
 
-/** The op roster, mirroring the 12 Claude Code boards_* tools name for name. */
+/** Operations available through the Gobot reply marker. */
 export const BOARDS_OPS: readonly string[] = Object.freeze([
   "list",
   "describe",
@@ -92,6 +94,7 @@ export const BOARDS_OPS: readonly string[] = Object.freeze([
   "search",
   "changes",
   "grant",
+  ...APP_TOOL_NAMES,
 ]);
 
 const BOARDS_OPS_SET = new Set(BOARDS_OPS);
@@ -177,13 +180,10 @@ export interface BoardsParseError {
   message: string;
 }
 
-/**
- * The exact REST call for a request. `path` is RELATIVE to the boards root
- * (`/api/v1/integrations/assistants/:id/boards`); the api client owns the
- * prefix. `kind` is "rest" for the generic lane or "attach" for the file
- * upload flow the orchestrator executes itself.
- */
-export interface RestPlan {
+/** Each plan carries a path relative to its own route family. */
+export type RestPlan = AppPlan | BoardPlan;
+
+interface BoardPlan {
   method: string;
   path: string;
   json: Record<string, unknown> | null;
@@ -311,10 +311,7 @@ function parseOneBlock(raw: string): BoardsRequest | BoardsParseError {
         ".",
     };
   }
-  const args: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(payload)) {
-    if (k !== "op" && k !== "reqId") args[k] = v;
-  }
+  const { op: _op, reqId: _reqId, ...args } = payload;
   return { reqId, op, args };
 }
 
@@ -411,11 +408,12 @@ function paramsFor(
 }
 
 /**
- * Map one validated request to its REST call. Validation happened at parse
- * time, so every op reaching here is known and complete.
+ * Map a marker to its REST call. Board fields are checked during parsing.
+ * Connected apps check the argument schema before planning the signed call.
  */
 export function planRequest(req: BoardsRequest): RestPlan {
   const { op, args } = req;
+  if (isAppTool(op)) return planAppRequest(op, args);
   const board = seg(args.board ?? "");
   const rest = (
     method: string,

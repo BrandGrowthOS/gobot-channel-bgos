@@ -40,6 +40,8 @@ export interface InboundFile {
 }
 
 export interface InboundMessagePayload {
+  /** Human sender from the private owner turn, when confirmed by the wire sender block. */
+  ownerSenderId?: string;
   assistantId: number;
   userId: string;
   chatId: number;

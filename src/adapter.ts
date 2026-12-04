@@ -222,7 +222,8 @@ export class BGOSAdapter {
     // properly means threading the a2a route into BoardsTurnContext.
     this.boards = new BoardsOrchestrator({
       api: this.api,
-      getTurnContext: (assistantId, chatId) => {
+      getOwnerId: () => this.userId,
+      getTurnContext: (assistantId, chatId, appsTurn) => {
         const dispatch = this.dispatch;
         const route = this.getRouteForAssistant(assistantId);
         if (!dispatch || !route) return null;
@@ -243,7 +244,7 @@ export class BGOSAdapter {
               toolProgress: this.toolProgress,
               boards: this.boards,
             },
-            { assistantId, chatId },
+            { assistantId, chatId, appsTurn },
           ),
         };
       },
