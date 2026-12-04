@@ -67,6 +67,20 @@ The adapter resolves config in order: explicit constructor arg → env var → `
 | `GOBOT_BGOS_BACKFILL_STORM_LIMIT` | `25` | If a single REST backfill returns more than this many messages, every agent's cursor fast-forwards and dispatch is skipped (prevents a history-replay storm after a long outage). `0` disables the guard. |
 | `GOBOT_BGOS_CHAT_ID` / `GOBOT_BGOS_CHAT_ID_<assistantId>` | _(auto)_ | **Rarely needed.** Proactive messages (check-ins, briefings) self-resolve their delivery chat via the backend, so you do not normally set this. Set it only to pin a specific chat. |
 
+## Connected apps
+
+The owner grants each app to a specific agent. In a private chat with the owner, the agent can use three operations through the same reply marker as boards.
+
+| Operation | Inputs | Result |
+|---|---|---|
+| `apps_list` | None | Granted connection IDs, app names and statuses. |
+| `apps_tools` | Optional `app`, `search` (up to 100 characters) and `cursor` | Action names and input schemas. Pass `nextCursor` to read the next page. |
+| `apps_run` | `connectionId`, `tool` and an `arguments` object | The action result or the server's reason for refusing it. Use `{}` for an action with no inputs. |
+
+For example, `[[BGOS_BOARDS]]{"op":"apps_list"}[[/BGOS_BOARDS]]` asks for the agent's connections. Reads run directly. A change waits for the owner's tap. While approval is pending, the owner has been asked and nothing has run yet. Wait for the original request. Every action attempt is recorded. To request fresh data after a confirmed read, use a new marker request ID (`reqId`).
+
+The daemon signs each request with that assistant's Ed25519 signing identity. Set `BGOS_ASSISTANT_SIGNING_KEY_<assistantId>` in the daemon environment to the base64url PKCS8 private key provisioned by the owner for that assistant. The usual Gobot pairing supplies the account identity.
+
 ## Proactive delivery (check-ins, briefings): zero-config
 
 Self-initiated messages (smart check-ins, morning briefings, watchdog alerts, async task pushes) reach BGOS with no extra setup as of **v0.11.1**:

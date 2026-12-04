@@ -137,7 +137,7 @@ describe("planRequest", () => {
     return planRequest(req);
   }
 
-  it("keeps the twelve ops exactly the Claude roster", () => {
+  it("registers the board and connected app operations", () => {
     expect(new Set(BOARDS_OPS)).toEqual(
       new Set([
         "list",
@@ -152,6 +152,9 @@ describe("planRequest", () => {
         "search",
         "changes",
         "grant",
+        "apps_list",
+        "apps_tools",
+        "apps_run",
       ]),
     );
   });

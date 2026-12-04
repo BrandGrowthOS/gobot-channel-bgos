@@ -454,11 +454,23 @@ export class BgosWs {
       (groupContext && typeof groupContext === "object"
         ? groupContext.chatKind
         : undefined);
+    // On the poll, user_id is the pairing owner even on someone else's turn.
+    // The push carries the human sender in a block and the poll flattens it.
+    const sender = r.sender as { userId?: unknown; relationship?: unknown } | undefined;
+    const senderId = sender?.userId ?? r.sender_user_id;
+    const ownerTurn =
+      (sender?.relationship ?? r.sender_relationship) === "owner" &&
+      typeof senderId === "string" && senderId.length > 0 &&
+      (senderTypeRaw === undefined || senderTypeRaw === "user") &&
+      (chatKindRaw === undefined || chatKindRaw === "main") &&
+      !r.isSharedRecipient && !r.meetingContext && !groupContext &&
+      !peerConversationId && !senderAssistantId;
     return {
       assistantId,
       chatId,
       messageId,
       userId: String(r.userId ?? r.user_id ?? ""),
+      ...(ownerTurn ? { ownerSenderId: senderId } : {}),
       text: String(r.text ?? ""),
       files: Array.isArray(r.files) ? (r.files as InboundMessagePayload["files"]) : [],
       messageType: (r.messageType ?? r.message_type ?? "standard") as

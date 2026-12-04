@@ -1,3 +1,4 @@
+import { callConnectedApp, type AppPlan } from "./apps-tools.js";
 import { callContextFields } from "./call-context.js";
 import { getPackageVersion } from "./version.js";
 import axios, { type AxiosInstance } from "axios";
@@ -717,6 +718,10 @@ export class BgosApi {
       body,
     );
     return r.data;
+  }
+
+  appsCall(assistantId: number, senderId: string, plan: AppPlan) {
+    return callConnectedApp(this.http, assistantId, senderId, plan);
   }
 
   // -------------------------------------------------------------------

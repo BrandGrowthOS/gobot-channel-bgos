@@ -37,6 +37,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { basename, extname } from "node:path";
 
+import { AppInputError, isAppTool, OWNER_REQUIRED, planAppRequest, type AppsTurn } from "./apps-tools.js";
 import type { BgosApi } from "./bgos-api.js";
 import {
   BOARDS_LOOP_GUARD_LIMIT,
@@ -94,9 +95,11 @@ export interface BoardsTurnContext {
 
 export interface BoardsOrchestratorDeps {
   api: BgosApi;
+  getOwnerId?(): string;
   getTurnContext(
     assistantId: number,
     chatId: number,
+    appsTurn?: AppsTurn,
   ): BoardsTurnContext | null;
   log?: (msg: string) => void;
 }
@@ -136,12 +139,13 @@ export class BoardsOrchestrator {
     assistantId: number,
     chatId: number,
     text: string,
+    appsTurn?: AppsTurn,
   ): { cleanedText: string; hadBlocks: boolean } {
     const { cleanedText, requests, errors } = parseBoardsBlocks(text);
     if (requests.length === 0 && errors.length === 0) {
       return { cleanedText: text, hadBlocks: false };
     }
-    const task = this.runBoardsRequests(assistantId, chatId, requests, errors)
+    const task = this.runBoardsRequests(assistantId, chatId, requests, errors, appsTurn)
       .catch((err) => {
         // Background task, never propagate into the send path.
         this.log(
@@ -182,6 +186,7 @@ export class BoardsOrchestrator {
     chatId: number,
     requests: BoardsRequest[],
     errors: BoardsParseError[],
+    appsTurn?: AppsTurn,
   ): Promise<void> {
     // Concurrent batches for one chat can read the same count and both
     // write count + 1 (an undercount by one). Accepted: Hermes has the
@@ -226,6 +231,7 @@ export class BoardsOrchestrator {
         assistantId,
         chatId,
         buildResultTurn(refused),
+        appsTurn,
       );
       return;
     }
@@ -241,7 +247,7 @@ export class BoardsOrchestrator {
       });
     }
     for (const req of requests) {
-      results.push(await this.executeRequest(assistantId, req));
+      results.push(await this.executeRequest(assistantId, req, appsTurn));
     }
     if (results.length === 0) return;
     this.consecutiveResults.set(chatId, count + 1);
@@ -249,6 +255,7 @@ export class BoardsOrchestrator {
       assistantId,
       chatId,
       buildResultTurn(results),
+      appsTurn,
     );
   }
 
@@ -259,7 +266,23 @@ export class BoardsOrchestrator {
   private async executeRequest(
     assistantId: number,
     req: BoardsRequest,
+    appsTurn?: AppsTurn,
   ): Promise<BoardsCallResult> {
+    if (isAppTool(req.op)) {
+      const id = { reqId: req.reqId, op: req.op };
+      if (!appsTurn?.senderId || appsTurn.senderId !== this.deps.getOwnerId?.()) {
+        return { ...id, ok: false, status: 0, body: OWNER_REQUIRED };
+      }
+      try {
+        const plan = planAppRequest(req.op, req.args);
+        const { status, body, ok } = await appsTurn.call(plan, req.reqId, () =>
+          this.deps.api.appsCall(assistantId, appsTurn.senderId, plan));
+        return { ...id, status, body, ok };
+      } catch (err) {
+        const body = err instanceof AppInputError ? err.message : "The connected app service could not return a result.";
+        return { ...id, ok: false, status: 0, body };
+      }
+    }
     try {
       const plan = planRequest(req);
       if (plan.kind === "attach") {
@@ -452,8 +475,9 @@ export class BoardsOrchestrator {
     assistantId: number,
     chatId: number,
     text: string,
+    appsTurn?: AppsTurn,
   ): Promise<void> {
-    const ctx = this.deps.getTurnContext(assistantId, chatId);
+    const ctx = this.deps.getTurnContext(assistantId, chatId, appsTurn);
     if (!ctx) {
       this.log(
         `boards result turn dropped for assistant ${assistantId} chat ` +

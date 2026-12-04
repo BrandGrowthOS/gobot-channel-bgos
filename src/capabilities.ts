@@ -14,7 +14,7 @@
  * idempotent-append logic is unit-tested; the fetch lives in bgos-api.ts and the
  * per-dispatch injection in inbound-handler.ts.
  */
-import { BGOS_AGENT_HINTS } from "./agent-hints.js";
+import { BGOS_AGENT_HINTS, CONNECTED_APP_HINTS } from "./agent-hints.js";
 
 /**
  * The bundled, offline fallback shipped with the daemon. It already carries its
@@ -96,8 +96,6 @@ export function pickAgentHints(
  */
 export function appendAgentHints(base: string, hints: string): string {
   const b = base ?? "";
-  if (b.includes("BGOS Channel") && b.includes("Agent Capabilities")) {
-    return b;
-  }
-  return b + hints;
+  const prompt = hasCanonMarkers(b) ? b : b + hints;
+  return prompt.includes(CONNECTED_APP_HINTS) ? prompt : prompt + "\n\n" + CONNECTED_APP_HINTS;
 }
